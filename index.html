@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Meu Cassino 🎰</title>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #0b132b;
+      color: white;
+      text-align: center;
+      padding-top: 40px;
+    }
+
+    input, button {
+      font-size: 18px;
+      padding: 10px;
+      margin: 5px;
+      border-radius: 8px;
+      border: none;
+    }
+
+    button { background: gold; cursor: pointer; }
+    .hidden { display: none; }
+
+    .slots {
+      font-size: 70px;
+      margin: 20px;
+      display: flex;
+      justify-content: center;
+      gap: 20px;
+    }
+
+    .rolo {
+      width: 80px;
+      height: 80px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 3px solid gold;
+      border-radius: 15px;
+      background: #1c2541;
+    }
+
+    .girando { animation: girar 0.1s infinite; }
+
+    @keyframes girar {
+      0% { transform: translateY(-5px); }
+      50% { transform: translateY(5px); }
+      100% { transform: translateY(-5px); }
+    }
+
+    .ranking {
+      margin-top: 30px;
+      border-top: 2px solid gold;
+      padding-top: 10px;
+    }
+  </style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="telaLogin">
+  <h1>🔐 Criar conta / Entrar</h1>
+
+  <input id="user" placeholder="Usuário"><br>
+  <input id="pass" type="password" placeholder="Senha"><br>
+  <input id="age" type="number" placeholder="Idade"><br>
+
+  <button onclick="login()">Entrar / Criar conta</button>
+  <p id="msgLogin"></p>
+</div>
+
+<!-- JOGO -->
+<div id="telaJogo" class="hidden">
+
+  <h1>🎰 Meu Cassino</h1>
+  <div id="usuario"></div>
+  <div id="moedas"></div>
+
+  <div class="slots">
+    <div class="rolo" id="r1">🍒</div>
+    <div class="rolo" id="r2">🍋</div>
+    <div class="rolo" id="r3">⭐</div>
+  </div>
+
+  <div>
+    <button onclick="girar(50)">50</button>
+    <button onclick="girar(25)">25</button>
+    <button onclick="girar(10)">10</button>
+    <button onclick="girar(5)">5</button>
+    <button onclick="girar(2)">2</button>
+  </div>
+
+  <p id="resultado"></p>
+
+  <!-- RANKING -->
+  <div class="ranking">
+    <h3>🏆 Ranking de jogadores</h3>
+    <ol id="listaRanking"></ol>
+  </div>
+
+  <button onclick="logout()">Sair</button>
+</div>
+
+<script>
+const simbolos = ["🍒","🍋","⭐","💎","7️⃣"];
+
+let usuarioAtual = null;
+let moedas = 0;
+
+function login() {
+  const user = document.getElementById("user").value.trim();
+  const pass = document.getElementById("pass").value.trim();
+  const age = parseInt(document.getElementById("age").value);
+
+  if (!user || !pass || !age) {
+    msg("Preencha todos os campos.");
+    return;
+  }
+
+  if (age < 18) {
+    msg("❌ Você precisa ter 18+ para jogar.");
+    return;
+  }
+
+  const dados = JSON.parse(localStorage.getItem("users") || "{}");
+
+  if (!dados[user]) {
+    dados[user] = { senha: pass, moedas: 100 };
+  } else if (dados[user].senha !== pass) {
+    msg("❌ Senha incorreta.");
+    return;
+  }
+
+  localStorage.setItem("users", JSON.stringify(dados));
+
+  usuarioAtual = user;
+  moedas = dados[user].moedas;
+
+  document.getElementById("usuario").textContent = "👤 " + user;
+
+  document.getElementById("telaLogin").classList.add("hidden");
+  document.getElementById("telaJogo").classList.remove("hidden");
+
+  atualizarMoedas();
+  atualizarRanking();
+}
+
+function msg(texto) {
+  document.getElementById("msgLogin").textContent = texto;
+}
+
+function salvar() {
+  const dados = JSON.parse(localStorage.getItem("users"));
+  dados[usuarioAtual].moedas = moedas;
+  localStorage.setItem("users", JSON.stringify(dados));
+}
+
+function logout() {
+  location.reload();
+}
+
+function atualizarMoedas() {
+  document.getElementById("moedas").textContent = "💰 Moedas: " + moedas;
+  salvar();
+  atualizarRanking();
+}
+
+function simboloAleatorio() {
+  return simbolos[Math.floor(Math.random() * simbolos.length)];
+}
+
+function girar(aposta) {
+  if (moedas < aposta) return;
+
+  moedas -= aposta;
+  atualizarMoedas();
+
+  r1.classList.add("girando");
+  r2.classList.add("girando");
+  r3.classList.add("girando");
+
+  setTimeout(() => {
+    r1.classList.remove("girando");
+    r1.textContent = simboloAleatorio();
+  }, 700);
+
+  setTimeout(() => {
+    r2.classList.remove("girando");
+    r2.textContent = simboloAleatorio();
+  }, 1100);
+
+  setTimeout(() => {
+    r3.classList.remove("girando");
+    r3.textContent = simboloAleatorio();
+    verificarResultado(aposta);
+  }, 1500);
+}
+
+function verificarResultado(aposta) {
+  if (r1.textContent === r2.textContent && r2.textContent === r3.textContent) {
+    moedas += aposta * 5;
+    document.getElementById("resultado").textContent = "🎉 JACKPOT!";
+  } else {
+    document.getElementById("resultado").textContent = "Tente novamente!";
+  }
+  atualizarMoedas();
+}
+
+/* ===== RANKING ===== */
+function atualizarRanking() {
+  const dados = JSON.parse(localStorage.getItem("users") || "{}");
+
+  const lista = Object.entries(dados)
+    .sort((a, b) => b[1].moedas - a[1].moedas);
+
+  const ol = document.getElementById("listaRanking");
+  ol.innerHTML = "";
+
+  lista.forEach(([nome, info]) => {
+    const li = document.createElement("li");
+    li.textContent = `${nome} — 💰 ${info.moedas}`;
+    ol.appendChild(li);
+  });
+}
+</script>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getFirestore,
+  collection,
+  addDoc,
+  getDocs,
+  query,
+  orderBy,
+  limit
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// CONFIG DO SEU FIREBASE (copiar do console depois)
+const firebaseConfig = {
+  apiKey: "COLE_AQUI",
+  authDomain: "COLE_AQUI",
+  projectId: "cassino-online",
+  storageBucket: "COLE_AQUI",
+  messagingSenderId: "COLE_AQUI",
+  appId: "COLE_AQUI"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+// 👉 salvar jogador no ranking
+async function salvarRanking(nome, moedas) {
+  await addDoc(collection(db, "ranking"), { nome, moedas });
+}
+
+// 👉 mostrar top 10
+async function mostrarRanking() {
+  const q = query(collection(db, "ranking"), orderBy("moedas", "desc"), limit(10));
+  const querySnapshot = await getDocs(q);
+
+  let html = "<h2>🏆 Ranking</h2>";
+  querySnapshot.forEach(doc => {
+    const d = doc.data();
+    html += `<p>${d.nome} - ${d.moedas} moedas</p>`;
+  });
+
+  document.getElementById("ranking").innerHTML = html;
+}
+
+// deixar global pra usar no jogo
+window.salvarRanking = salvarRanking;
+window.mostrarRanking = mostrarRanking;
+</script>
+</body>
+</html>
